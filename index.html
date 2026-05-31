@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#141414">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    <title>StreamCine - Regardez vos films préférés</title>
+    <style>
+        :root {
+            --primary-color: #e50914; /* Rouge style Netflix */
+            --bg-color: #141414;
+            --card-bg: #2f2f2f;
+            --text-color: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            padding: 20px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.7) 0%, transparent 100%);
+        }
+
+        .logo {
+            color: var(--primary-color);
+            font-size: 2rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            text-decoration: none;
+        }
+
+        .container {
+            padding: 20px 50px;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        /* Grille des films */
+        .movie-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 25px;
+        }
+
+        /* Style de la Carte de Film */
+        .movie-card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            cursor: pointer;
+        }
+
+        .movie-card:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        .poster-container {
+            position: relative;
+            aspect-ratio: 2/3;
+        }
+
+        .poster-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* Overlay au survol */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .movie-card:hover .overlay {
+            opacity: 1;
+        }
+
+        .play-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+            font-size: 0.9rem;
+        }
+
+        .play-btn:hover {
+            background-color: #ff0f1a;
+            transform: scale(1.08);
+            box-shadow: 0 0 15px rgba(229, 9, 20, 0.5);
+        }
+
+        .movie-info {
+            padding: 12px;
+        }
+
+        .movie-title {
+            margin: 0;
+            font-size: 1rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            text-align: center;
+        }
+
+        .movie-synopsis {
+            font-size: 0.8rem;
+            color: #b3b3b3;
+            margin: 5px 0 0 0;
+            display: -webkit-box;
+            -webkit-line-clamp: 2; /* Limite à 2 lignes */
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .movie-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: #b3b3b3;
+            margin-top: 5px;
+        }
+
+        .rating {
+            color: #46d369;
+            font-weight: bold;
+        }
+
+        /* Style pour le bouton Épisodes */
+        .episodes-btn {
+            background-color: transparent;
+            color: white;
+            border: 2px solid white;
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+            transition: background 0.3s;
+        }
+
+        .episodes-btn:hover {
+            background-color: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Style de la fenêtre modale des épisodes */
+        #episodes-modal {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            z-index: 10000;
+            width: 90%;
+            max-width: 650px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 9999;
+        }
+
+        .episode-item {
+            padding: 15px;
+            border-bottom: 1px solid #444;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .episode-item:hover {
+            background: #3e3e3e;
+        }
+
+        /* Lecteur Vidéo Plein Écran */
+        #video-container {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: black;
+            z-index: 9999;
+            overflow-y: auto;
+        }
+        #close-video {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 10001;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+            font-size: 2rem;
+            cursor: pointer;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+        #close-video:hover {
+            background: var(--primary-color);
+        }
+        #download-movie {
+            position: fixed;
+            top: 20px;
+            right: 85px; /* Placé à gauche du bouton fermer */
+            z-index: 10001;
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            font-size: 1.5rem;
+            transition: background 0.3s;
+        }
+        #download-movie:hover {
+            background: #2ecc71; /* Vert pour le téléchargement */
+        }
+        video {
+            width: 100%;
+            max-height: 80vh;
+            display: block;
+            background: #000;
+        }
+
+        /* --- Section Commentaires --- */
+        .comments-section {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            background: #141414;
+        }
+        .comment-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        .comment-form input {
+            flex: 1;
+            padding: 12px;
+            border-radius: 4px;
+            border: 1px solid #444;
+            background: #2f2f2f;
+            color: white;
+        }
+        .comment-item {
+            background: #1f1f1f;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 4px solid var(--primary-color);
+        }
+        .comment-meta {
+            font-size: 0.85rem;
+            margin-bottom: 5px;
+        }
+        .comment-timestamp {
+            color: var(--primary-color);
+            font-weight: bold;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+
+        /* --- Actions et Réponses --- */
+        .comment-actions {
+            margin-top: 10px;
+            display: flex;
+            gap: 15px;
+        }
+        .action-btn {
+            background: none;
+            border: none;
+            color: #b3b3b3;
+            cursor: pointer;
+            font-size: 0.8rem;
+            padding: 0;
+            transition: color 0.2s;
+        }
+        .action-btn:hover { color: var(--primary-color); }
+        .replies-container {
+            margin-left: 30px;
+            margin-top: 10px;
+            padding-left: 15px;
+            border-left: 2px solid #333;
+        }
+
+        /* Style pour l'étiquette Prochainement */
+        .badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            z-index: 5;
+            text-transform: uppercase;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            align-items: center;
+        }
+
+        /* --- Assistant IA (Snapchat) --- */
+        .ai-assistant {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background-color: #FFFC00; /* Jaune Snapchat */
+            color: #000000;
+            padding: 12px 20px;
+            border-radius: 50px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            z-index: 9000;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            border: 2px solid #000;
+        }
+        .ai-assistant:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(255, 252, 0, 0.4);
+        }
+
+        /* --- Styles du Profil Utilisateur --- */
+        .user-section {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .profile-btn {
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        .profile-btn:hover { background: #ff0f1a; }
+        .profile-avatar-header {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--primary-color);
+            cursor: pointer;
+        }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; color: #ccc; font-size: 0.9rem; }
+        .form-group input { width: 100%; padding: 10px; border: 1px solid #444; background: #1f1f1f; color: white; border-radius: 4px; box-sizing: border-box; }
+
+        /* --- Notifications Toast --- */
+        #notification-container {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 11000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .toast {
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 50px;
+            border: 1px solid var(--primary-color);
+            box-shadow: 0 4px 15px rgba(229, 9, 20, 0.3);
+            animation: fadeInOut 3s ease forwards;
+            font-weight: bold;
+        }
+
+        /* --- Écran d'Introduction Cinématique --- */
+        #intro-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 99999;
+            transition: opacity 1s ease-out, visibility 1s;
+        }
+        #intro-screen.fade-out {
+            opacity: 0;
+            visibility: hidden;
+        }
+        .intro-logo {
+            color: var(--primary-color);
+            font-size: 5rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 15px;
+            filter: drop-shadow(0 0 20px rgba(229, 9, 20, 0.5));
+            animation: intro-animation 3s ease-in-out forwards;
+        }
+
+        /* --- Sidebar Profil (Navigation Drawer) --- */
+        .sidebar-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 10001;
+            backdrop-filter: blur(3px);
+        }
+        .profile-sidebar {
+            position: fixed;
+            top: 0;
+            right: -350px;
+            width: 320px;
+            height: 100%;
+            background: #181818;
+            z-index: 10002;
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            padding: 40px 20px;
+            box-shadow: -10px 0 30px rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+        }
+        .profile-sidebar.open {
+            right: 0;
+        }
+        .close-sidebar {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        .sidebar-content { margin-top: 40px; }
+        .sidebar-header-info { text-align: center; margin-bottom: 30px; border-bottom: 1px solid #333; padding-bottom: 20px; }
+        .sidebar-avatar-large { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid var(--primary-color); margin-bottom: 15px; }
+        .sidebar-nav-list { list-style: none; padding: 0; margin: 0; }
+        .sidebar-nav-item { padding: 15px; display: flex; align-items: center; gap: 15px; border-radius: 8px; cursor: pointer; transition: background 0.2s; color: #eee; font-weight: 500; }
+        .sidebar-nav-item:hover { background: #2f2f2f; color: var(--primary-color); }
+        .sidebar-footer { margin-top: auto; padding-top: 20px; border-top: 1px solid #333; }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(20px); }
+            15% { opacity: 1; transform: translateY(0); }
+            85% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(-20px); }
+        }
+
+        @keyframes intro-animation {
+            0% { transform: scale(0.7); opacity: 0; filter: blur(20px); letter-spacing: 30px; }
+            40% { opacity: 1; filter: blur(0px); letter-spacing: 15px; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1.2); opacity: 0; }
+        }
+
+        /* --- Adaptations Mobiles (Android / iOS) --- */
+        @media (max-width: 768px) {
+            header {
+                padding: 10px 15px;
+                padding: 10px;
+            }
+            .logo {
+                font-size: 1.5rem;
+            }
+            .container {
+                padding: 5px 10px; /* On enlève le surplus d'espace en haut et sur les côtés */
+                padding: 0 8px; /* On réduit les marges au strict minimum pour gagner de la place */
+            }
+            .movie-grid {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                gap: 15px;
+                grid-template-columns: repeat(2, 1fr); /* Force 2 colonnes pour un affichage plus pro */
+                gap: 8px; /* Espace réduit entre les films */
+            }
+            .intro-logo {
+                font-size: 2.5rem;
+                letter-spacing: 8px;
+            }
+            .ai-assistant {
+                bottom: 20px;
+                right: 20px;
+                padding: 10px 15px;
+                font-size: 0.8rem;
+            }
+            .profile-sidebar {
+                width: 85%;
+            }
+            #download-movie {
+                right: 75px;
+            }
+            .comment-form {
+                flex-direction: column;
+            }
+            video {
+                max-height: 50vh; /* Moins haut sur mobile pour laisser place aux commentaires */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Écran d'Introduction -->
+    <div id="intro-screen">
+        <div class="intro-logo">StreamCine</div>
+    </div>
+
+    <header>
+        <a href="#" class="logo">StreamCine</a>
+        <div id="offline-status" style="display: none; color: #ffcc00; font-size: 0.8rem; border: 1px solid #ffcc00; padding: 5px 10px; border-radius: 20px;">
+            ⚡ Mode Hors-ligne (Vidéos locales uniquement)
+        </div>
+        <div id="user-display" class="user-section">
+            <button class="profile-btn" onclick="openAccountModal()">Créer un compte</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="movie-grid">
+            <div class="movie-card">
+                <div class="poster-container">
+                    <img src="https://m.media-amazon.com/images/M/MV5BMzk2YzRjYmItNTA5Mi00ODczLTljYzUtOWE1ZDFkODhlZWJlXkEyXkFqcGc@._V1_FMjpg_UX1000_.jpg" alt="Affiche de film">
+                    <div class="overlay">
+                        <button class="play-btn" onclick="playMovie('video2 (5).mp4')"><span>▶</span> Regarder</button>
+                    </div>
+                </div>
+                <div class="movie-info">
+                    <p class="movie-title">Scream 7</p>
+                    <p class="movie-synopsis">Le tueur au masque de Ghostface revient pour un nouveau chapitre sanglant.</p>
+                </div>
+            </div>
+
+            <!-- Répétition pour l'exemple -->
+            <div class="movie-card">
+                <div class="poster-container">
+                    <img src="https://image.pmgstatic.com/cache/resized/w663/files/images/film/photos/036/680/36680175_e44db5.jpg" alt="Affiche de film">
+                    <div class="overlay">
+                        <button class="play-btn" onclick="playMovie('video2 (3).mp4')"><span>▶</span> Regarder</button>
+                    </div>
+                </div>
+                <div class="movie-info">
+                    <p class="movie-title">Mama</p>
+                    <p class="movie-synopsis">Deux sœurs ont disparu dans la forêt le jour où leurs parents ont été tués.</p>
+                </div>
+            </div>
+
+            <div class="movie-card">
+                <div class="poster-container">
+                    <img src="https://tv-programme.com/photos/streaming-the-rookie-le-flic-de-los-angeles-12-128166-1200.webp" alt="Affiche de film">
+                    <div class="overlay">
+                        <div class="btn-group">
+                            <button class="play-btn" onclick="playMovie('video2 (6).mp4')"><span>▶</span> Regarder</button>
+                            <button class="episodes-btn" onclick="openEpisodes('The Rookie')">📚 Épisodes</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="movie-info">
+                    <p class="movie-title">The Rookie</p>
+                    <p class="movie-synopsis">John Nolan entame sa nouvelle carrière de policier au sein du LAPD.</p>
+                </div>
+            </div>
+
+            <div class="movie-card">
+                <div class="poster-container">
+                    <img src="https://tv-programme.com/photos/streaming_vice-versa_1_16545_1200.webp" alt="Affiche de film">
+                    <div class="overlay">
+                        <button class="play-btn" onclick="playMovie('video2 (2).mp4')"><span>▶</span> Regarder</button>
+                    </div>
+                </div>
+                <div class="movie-info">
+                    <p class="movie-title">Vice versa 2</p>
+                    <p class="movie-synopsis">De nouvelles émotions débarquent dans la tête de Riley, désormais adolescente.</p>
+                </div>
+            </div>
+
+            <div class="movie-card">
+                <div class="poster-container">
+                    <img src="https://occ-0-3011-114.1.nflxso.net/dnm/api/v6/E8vDc_W8CLv7-yMQu8KMEC7Rrr8/AAAABdZVBbYSw5j9tp9KY3e_O7GAGEYIOyiSxPnw8FBrc6mnoSAdmeHb8uO5oMCSmesJbQhbJDEyd0gCFh_AoQjBYycrbM4x8xk75MV4.jpg?r=c31" alt="Affiche de Squid Game">
+                    <div class="overlay">
+                        <div class="btn-group">
+                            <button class="play-btn" onclick="playMovie('video2 (8).mp4')"><span>▶</span> Regarder</button>
+                            <button class="episodes-btn" onclick="openEpisodes('Squid Game')">📚 Épisodes</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="movie-info">
+                    <p class="movie-title">Squid Game</p>
+                    <p class="movie-synopsis">Des centaines de joueurs fauchés acceptent une étrange invitation à participer à des jeux d'enfants. Une épreuve mortelle les attend pour un prix colossal.</p>
+                </div>
+            </div>
+
+            <div class="movie-card">
+                <div class="poster-container">
+                    <img src="https://tse2.mm.bing.net/th/id/OIP.4fkRVizztY2GhZ1hzEwZyQHaKj?cb=thfvnextfalcon&rs=1&pid=ImgDetMain&o=7&rm=3" alt="Affiche de film">
+                    <div class="overlay">
+                        <button class="play-btn" onclick="playMovie('video2 (7).mp4')"><span>▶</span> Regarder</button>
+                    </div>
+                </div>
+                <div class="movie-info">
+                    <p class="movie-title">Fast and Furious X</p>
+                    <p class="movie-synopsis">Dom Toretto et sa famille doivent faire face à l'adversaire le plus mortel qu'ils aient jamais affronté.</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Bouton Assistant IA / Snapchat -->
+    <a href="https://www.snapchat.com/add/zazou9865" target="_blank" class="ai-assistant">
+        <span>👻</span> Assistant IA : Demandez vos films !
+    </a>
+
+    <!-- Conteneur du lecteur -->
+    <div id="video-container">
+        <button id="close-video" onclick="closeVideo()" title="Fermer la vidéo">✕</button>
+        <a id="download-movie" download title="Télécharger pour regarder hors-ligne">📥</a>
+        <video id="movie-player" controls>
+            <source id="video-source" src="" type="video/mp4">
+            Votre navigateur ne supporte pas la lecture de vidéos.
+        </video>
+        <div class="comments-section">
+            <h3>Commentaires</h3>
+            <div class="comment-form">
+                <input type="text" id="comment-input" placeholder="Ajoutez un commentaire à ce moment précis...">
+                <button class="play-btn" onclick="submitComment()">Envoyer</button>
+            </div>
+            <div id="comments-list"></div>
+        </div>
+    </div>
+
+    <!-- Fenêtre modale pour la liste des épisodes -->
+    <div id="modal-overlay" class="modal-overlay" onclick="closeEpisodes()"></div>
+    <div id="episodes-modal">
+        <h3 id="modal-title" style="margin-top: 0;">Liste des épisodes</h3>
+        <div id="episodes-list"></div>
+        <button class="play-btn" style="width: 100%; margin-top: 20px;" onclick="closeEpisodes()">Fermer</button>
+    </div>
+
+    <!-- Fenêtre modale de création de compte -->
+    <div id="account-modal" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--card-bg); padding: 30px; border-radius: 12px; z-index: 10000; width: 90%; max-width: 400px; box-shadow: 0 0 30px rgba(0,0,0,0.8);">
+        <h3 style="margin-top: 0;">Paramètres du Profil</h3>
+        <div class="form-group">
+            <label>Votre Pseudo</label>
+            <input type="text" id="input-pseudo" placeholder="Ex: Cinephile99">
+        </div>
+        <div class="form-group">
+            <label>Date de naissance</label>
+            <input type="date" id="input-dob">
+        </div>
+        <div class="form-group">
+            <label>Photo de profil</label>
+            <input type="file" id="input-pic" accept="image/*">
+        </div>
+        <div class="form-group">
+            <label>Couleur du thème</label>
+            <input type="color" id="input-color" value="#e50914" style="height: 40px; cursor: pointer;">
+        </div>
+        <button class="play-btn" style="width: 100%; margin-top: 10px;" onclick="saveAccount()">Enregistrer</button>
+        <button class="episodes-btn" style="width: 100%; border-color: #555; color: #aaa;" onclick="closeAccountModal()">Annuler</button>
+    </div>
+
+    <!-- Barre Latérale du Profil -->
+    <div id="sidebar-overlay" class="sidebar-overlay" onclick="toggleProfileSidebar()"></div>
+    <div id="profile-sidebar" class="profile-sidebar">
+        <button class="close-sidebar" onclick="toggleProfileSidebar()">✕</button>
+        <div class="sidebar-content">
+            <div id="sidebar-user-header" class="sidebar-header-info">
+                <!-- Rempli dynamiquement -->
+            </div>
+            <nav>
+                <ul id="sidebar-nav" class="sidebar-nav-list"></ul>
+            </nav>
+        </div>
+        <div class="sidebar-footer">
+            <button class="action-btn" style="width: 100%; text-align: left; padding: 12px; color: #eee; font-size: 0.9rem;" onclick="openAccountModal(); toggleProfileSidebar();">⚙️ Paramètres du Profil</button>
+            <button class="action-btn" style="width: 100%; text-align: left; padding: 12px; color: #ff4444;" onclick="logout()">🚪 Déconnexion</button>
+        </div>
+    </div>
+
+    <!-- Conteneur pour les notifications -->
+    <div id="notification-container"></div>
+
+    <script>
+        // Enregistrement du Service Worker pour rendre le site "téléchargeable"
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker installé !'))
+                    .catch(err => console.log('Erreur SW:', err));
+            });
+        }
+
+        const videoContainer = document.getElementById('video-container');
+        const videoPlayer = document.getElementById('movie-player');
+        const videoSource = document.getElementById('video-source');
+
+        // Charger le profil au démarrage de la page
+        window.addEventListener('DOMContentLoaded', updateUserUI);
+
+        // Gestion de l'écran d'introduction
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('intro-screen').classList.add('fade-out');
+            }, 3000); // L'intro dure 3 secondes
+        });
+
+        // Vérification de la connexion pour informer l'utilisateur
+        function checkConnection() {
+            const status = document.getElementById('offline-status');
+            status.style.display = navigator.onLine ? 'none' : 'block';
+        }
+        window.addEventListener('online', checkConnection);
+        window.addEventListener('offline', checkConnection);
+        checkConnection();
+
+        function playMovie(source) {
+            videoSource.src = source;
+            document.getElementById('download-movie').href = source;
+            videoPlayer.load();
+
+            // Récupérer le temps sauvegardé pour ce film
+            const savedTime = localStorage.getItem(source);
+            if (savedTime) {
+                videoPlayer.currentTime = parseFloat(savedTime);
+            }
+
+            videoContainer.style.display = 'block';
+            
+            // Lancer la lecture
+            videoPlayer.play();
+            renderComments(source);
+
+            // Suivi des films vus
+            const user = JSON.parse(localStorage.getItem('streamcine_user'));
+            if (user) {
+                if (!user.watchedMovies) user.watchedMovies = [];
+                if (!user.watchedMovies.includes(source)) {
+                    user.watchedMovies.push(source);
+                    localStorage.setItem('streamcine_user', JSON.stringify(user));
+                    updateUserUI();
+                }
+            }
+        }
+
+        function closeVideo() {
+            const currentSrc = videoSource.getAttribute('src');
+            if (currentSrc) {
+                localStorage.setItem(currentSrc, videoPlayer.currentTime);
+            }
+            videoPlayer.pause();
+            videoContainer.style.display = 'none';
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+        }
+
+        // Quitter le mode plein écran avec Echap (Esc)
+        document.addEventListener('fullscreenchange', () => {
+            if (!document.fullscreenElement && videoContainer.style.display === 'block') {
+                closeVideo();
+            }
+        });
+
+        // Sauvegarder aussi la progression lors d'une pause manuelle
+        videoPlayer.addEventListener('pause', () => {
+            const currentSrc = videoSource.getAttribute('src');
+            if (currentSrc) {
+                localStorage.setItem(currentSrc, videoPlayer.currentTime);
+            }
+        });
+
+        // Sauvegarder la durée totale pour la barre de progression
+        videoPlayer.addEventListener('loadedmetadata', () => {
+            const currentSrc = videoSource.getAttribute('src');
+            if (currentSrc) {
+                localStorage.setItem(currentSrc + '_duration', videoPlayer.duration);
+            }
+        });
+
+        // Gestion de la liste des épisodes
+        const seriesData = {
+            'The Rookie': [
+                { title: 'Saison 1 - Épisode 1', file: 'video2 (6).mp4' },
+                { title: 'Saison 1 - Épisode 2', file: 'video2 (6).mp4' },
+                { title: 'Saison 1 - Épisode 3', file: 'video2 (6).mp4' }
+            ],
+            'Squid Game': [
+                { 
+                    title: 'Épisode 1 - Un, deux, trois, soleil', 
+                    file: 'video2 (8).mp4',
+                    thumbnail: 'https://m.media-amazon.com/images/M/MV5BMzFlY2E2NWItY2ViSM00YmU5LWFjY2EtYjk2Nzk1ZTMwY2NmXkEyXkFqcGc@._V1_QL75_UX500_CR0,0,500,281_.jpg',
+                    synopsis: "Endetté et désespéré, Gi-hun accepte de participer à un jeu énigmatique. Mais la première épreuve, un simple jeu d'enfant, se transforme rapidement en un véritable massacre."
+                },
+                { 
+                    title: 'Épisode 2 - Enfer', 
+                    file: 'video2 (9).mp4',
+                    thumbnail: 'https://m.media-amazon.com/images/M/MV5BN2E0Y2I1ZTYtNmZkMi00YzU2LWEyNWUtZGI3NmQzNzljMzU5XkEyXkFqcGc@._V1_QL75_UX500_CR0,0,500,281_.jpg',
+                    synopsis: "Suite à un vote pour interrompre la compétition, les joueurs retournent à leur quotidien. Ils réalisent vite que leur vie à l'extérieur est tout aussi impitoyable que le jeu."
+                }
+            ]
+        };
+
+        function openEpisodes(seriesName) {
+            const modal = document.getElementById('episodes-modal');
+            const overlay = document.getElementById('modal-overlay');
+            const listContainer = document.getElementById('episodes-list');
+            document.getElementById('modal-title').innerText = seriesName;
+
+            listContainer.innerHTML = ''; // Vide la liste actuelle
+            
+            seriesData[seriesName].forEach(ep => {
+                const savedTime = parseFloat(localStorage.getItem(ep.file)) || 0;
+                const duration = parseFloat(localStorage.getItem(ep.file + '_duration')) || 0;
+                let progressPercent = 0;
+                if (duration > 0 && savedTime > 0) {
+                    progressPercent = Math.min((savedTime / duration) * 100, 100);
+                }
+
+                const div = document.createElement('div');
+                div.className = 'episode-item';
+                div.style.flexDirection = 'column';
+                div.style.alignItems = 'flex-start';
+                div.innerHTML = `
+                    <div style="display: flex; gap: 15px; width: 100%; align-items: flex-start;">
+                        <div style="position: relative; width: 160px; min-width: 160px; display: ${ep.thumbnail ? 'block' : 'none'};">
+                            <img src="${ep.thumbnail}" style="width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 4px; border: 1px solid #444;">
+                            ${progressPercent > 0 ? `
+                                <div style="position: absolute; bottom: 0; left: 0; width: 100%; height: 4px; background: rgba(0,0,0,0.5); border-radius: 0 0 4px 4px; overflow: hidden;">
+                                    <div style="width: ${progressPercent}%; height: 100%; background: var(--primary-color);"></div>
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                                <span style="font-weight: bold;">${ep.title}</span>
+                                <span style="color:var(--primary-color)">▶</span>
+                            </div>
+                            ${ep.synopsis ? `<p style="font-size: 0.85rem; color: #b3b3b3; margin: 0; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">${ep.synopsis}</p>` : ''}
+                        </div>
+                    </div>
+                `;
+                div.onclick = () => { closeEpisodes(); playMovie(ep.file); };
+                listContainer.appendChild(div);
+            });
+
+            modal.style.display = 'block';
+            overlay.style.display = 'block';
+        }
+
+        function closeEpisodes() {
+            document.getElementById('episodes-modal').style.display = 'none';
+            document.getElementById('account-modal').style.display = 'none';
+            document.getElementById('modal-overlay').style.display = 'none';
+        }
+
+        // --- Gestion du Compte Utilisateur ---
+        function openAccountModal() {
+            const user = JSON.parse(localStorage.getItem('streamcine_user'));
+            if (user) {
+                document.getElementById('input-pseudo').value = user.pseudo || '';
+                document.getElementById('input-dob').value = user.dob || '';
+                document.getElementById('input-color').value = user.themeColor || '#e50914';
+            }
+            document.getElementById('account-modal').style.display = 'block';
+            document.getElementById('modal-overlay').style.display = 'block';
+        }
+
+        function closeAccountModal() {
+            document.getElementById('account-modal').style.display = 'none';
+            document.getElementById('modal-overlay').style.display = 'none';
+        }
+
+        function toggleProfileSidebar() {
+            const sidebar = document.getElementById('profile-sidebar');
+            const overlay = document.getElementById('sidebar-overlay');
+            const isOpen = sidebar.classList.contains('open');
+            sidebar.classList.toggle('open');
+            overlay.style.display = !isOpen ? 'block' : 'none';
+        }
+
+        function saveAccount() {
+            const pseudo = document.getElementById('input-pseudo').value;
+            const dob = document.getElementById('input-dob').value;
+            const themeColor = document.getElementById('input-color').value;
+            const fileInput = document.getElementById('input-pic');
+            const file = fileInput.files[0];
+
+            if (!pseudo) { alert("Veuillez entrer un pseudo."); return; }
+
+            const updateStorage = (imgBase64) => {
+                const currentData = JSON.parse(localStorage.getItem('streamcine_user')) || {};
+                const userData = {
+                    pseudo: pseudo,
+                    dob: dob,
+                    themeColor: themeColor,
+                    profilePic: imgBase64 || currentData.profilePic || null,
+                    watchedMovies: currentData.watchedMovies || [],
+                    joinDate: currentData.joinDate || new Date().toISOString()
+                };
+                localStorage.setItem('streamcine_user', JSON.stringify(userData));
+                updateUserUI();
+                closeAccountModal();
+            };
+
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => updateStorage(e.target.result);
+                reader.readAsDataURL(file);
+            } else {
+                updateStorage();
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('streamcine_user');
+            location.reload();
+        }
+
+        function getMembershipDuration(dateString) {
+            const start = new Date(dateString);
+            const now = new Date();
+            const diffInMs = now - start;
+            const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
+            
+            if (diffInDays < 1) return "aujourd'hui";
+            if (diffInDays < 30) return `${diffInDays} jour${diffInDays > 1 ? 's' : ''}`;
+            const diffInMonths = Math.floor(diffInDays / 30);
+            if (diffInMonths < 12) return `${diffInMonths} mois`;
+            const diffInYears = Math.floor(diffInMonths / 12);
+            return `${diffInYears} an${diffInYears > 1 ? 's' : ''}`;
+        }
+
+        function updateUserUI() {
+            const user = JSON.parse(localStorage.getItem('streamcine_user'));
+            const display = document.getElementById('user-display');
+            const sidebarHeader = document.getElementById('sidebar-user-header');
+            const sidebarNav = document.getElementById('sidebar-nav');
+
+            if (user && user.themeColor) {
+                document.documentElement.style.setProperty('--primary-color', user.themeColor);
+            }
+
+            if (user && user.pseudo) {
+                let ageDisplay = "";
+            let birthdayMsg = "";
+                if (user.dob) {
+                const birthDate = new Date(user.dob + 'T00:00:00');
+                    const today = new Date();
+                    let age = today.getFullYear() - birthDate.getFullYear();
+                    const m = today.getMonth() - birthDate.getMonth();
+                    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+                        age--;
+                    }
+                    if (!isNaN(age)) {
+                        ageDisplay = ` (${age} ans)`;
+                    }
+
+                // Vérification de l'anniversaire (jour et mois identiques)
+                if (today.getDate() === birthDate.getDate() && today.getMonth() === birthDate.getMonth()) {
+                    birthdayMsg = ' <span title="Joyeux Anniversaire ! 🥳" style="cursor:help">🎂</span>';
+                }
+                }
+
+                const watchedCount = (user.watchedMovies || []).length;
+                const watchedText = watchedCount > 0 ? `${watchedCount} film${watchedCount > 1 ? 's' : ''} vu${watchedCount > 1 ? 's' : ''}` : "0 film vu pour le moment";
+                const membership = user.joinDate ? `Devenu membre il y a ${getMembershipDuration(user.joinDate)}` : "Membre depuis peu";
+
+                display.innerHTML = `
+                <div style="text-align: right; line-height: 1.2;">
+                    <span style="font-weight:bold; display: block;">${user.pseudo}${ageDisplay}${birthdayMsg}</span>
+                    <span style="font-size: 0.75rem; color: #b3b3b3; cursor: pointer;" onclick="toggleProfileSidebar()">${watchedText}</span>
+                </div>
+                    <img src="${user.profilePic || 'https://www.gravatar.com/avatar/?d=mp'}" class="profile-avatar-header" onclick="toggleProfileSidebar()">
+                `;
+
+                // Mise à jour du contenu de la sidebar
+                if (sidebarHeader) {
+                    sidebarHeader.innerHTML = `
+                        <h2 style="color: var(--primary-color); margin-bottom: 20px; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 1px;">Mon Profil</h2>
+                        <img src="${user.profilePic || 'https://www.gravatar.com/avatar/?d=mp'}" class="sidebar-avatar-large">
+                        <h3 style="margin: 10px 0 5px 0;">${user.pseudo}</h3>
+                        <p style="font-size: 0.9rem; color: #b3b3b3;">${watchedText}</p>
+                        ${user.dob ? `<p style="font-size: 0.8rem; color: #666;">🎂 Né(e) le : ${new Date(user.dob).toLocaleDateString()}</p>` : ''}
+                    `;
+                }
+
+                // Ajout du bouton "Mon Profil / Membre" dans la navigation
+                if (sidebarNav) {
+                    sidebarNav.innerHTML = `
+                        <li class="sidebar-nav-item" onclick="openAccountModal(); toggleProfileSidebar();" style="flex-direction: column; align-items: flex-start; gap: 4px; border: 1px solid #333; margin-bottom: 10px; background: #222;">
+                            <div style="display: flex; align-items: center; gap: 10px; width: 100%;">
+                                <span style="font-size: 1.2rem;">👤</span>
+                                <span style="font-weight: bold;">Mon Profil</span>
+                            </div>
+                            <span style="font-size: 0.75rem; color: var(--primary-color); margin-left: 32px; font-weight: bold;">${membership}</span>
+                        </li>
+                    `;
+                }
+            }
+        }
+
+        // --- Système de Notifications ---
+        function showNotification(message) {
+            const container = document.getElementById('notification-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerText = message;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        // --- Système de Commentaires ---
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function submitComment() {
+            const input = document.getElementById('comment-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const user = JSON.parse(localStorage.getItem('streamcine_user')) || { pseudo: 'Anonyme' };
+            const source = videoSource.getAttribute('src');
+            const timestamp = videoPlayer.currentTime;
+
+            const comments = JSON.parse(localStorage.getItem(`comments_${source}`)) || [];
+            comments.push({
+                id: Date.now(),
+                user: user.pseudo,
+                text: text,
+                time: timestamp,
+                date: new Date().toISOString(),
+                likes: 0,
+                replies: [],
+                likedBy: []
+            });
+
+            localStorage.setItem(`comments_${source}`, JSON.stringify(comments));
+            input.value = '';
+            renderComments(source);
+        }
+
+        function renderComments(source) {
+            const list = document.getElementById('comments-list');
+            const comments = JSON.parse(localStorage.getItem(`comments_${source}`)) || [];
+            
+            // Trier par temps de la vidéo
+            comments.sort((a, b) => a.time - b.time);
+
+            list.innerHTML = comments.map(c => renderCommentHTML(c, source)).join('') || 
+                '<p style="color:#666">Aucun commentaire pour le moment. Soyez le premier !</p>';
+        }
+
+        function renderCommentHTML(c, source, isReply = false) {
+            return `
+                <div class="comment-item" style="${isReply ? 'background: transparent; border-left: 2px solid var(--primary-color);' : ''}">
+                    <div class="comment-meta">
+                        ${!isReply ? `<span class="comment-timestamp" onclick="videoPlayer.currentTime = ${c.time}">[${formatTime(c.time)}]</span>` : ''}
+                        <strong>${c.user}</strong>
+                    </div>
+                    <div class="comment-text">${c.text}</div>
+                    <div class="comment-actions">
+                        <button class="action-btn" onclick="likeComment('${source}', ${c.id})">❤️ ${c.likes || 0}</button>
+                        ${!isReply ? `<button class="action-btn" onclick="toggleReplyForm(${c.id})">Répondre</button>` : ''}
+                    </div>
+                    <div id="reply-form-${c.id}" style="display:none; margin-top:10px;" class="comment-form">
+                        <input type="text" id="reply-input-${c.id}" placeholder="Votre réponse...">
+                        <button class="play-btn" style="padding: 5px 15px;" onclick="submitReply('${source}', ${c.id})">OK</button>
+                    </div>
+                    ${c.replies && c.replies.length > 0 ? `
+                        <div class="replies-container">
+                            ${c.replies.map(r => renderCommentHTML(r, source, true)).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        function likeComment(source, commentId) {
+            const comments = JSON.parse(localStorage.getItem(`comments_${source}`)) || [];
+            const currentUser = JSON.parse(localStorage.getItem('streamcine_user')) || { pseudo: 'Anonyme' };
+            let authorName = "";
+            let actionType = ""; // "liked" ou "unliked"
+            
+            const updateLikes = (list) => {
+                for (let c of list) {
+                    if (c.id === commentId) {
+                        if (!c.likedBy) c.likedBy = [];
+                        const index = c.likedBy.indexOf(currentUser.pseudo);
+                        
+                        if (index > -1) {
+                            // Déjà liké -> On retire (Un-like)
+                            c.likes = Math.max(0, (c.likes || 1) - 1);
+                            c.likedBy.splice(index, 1);
+                            actionType = "unliked";
+                        } else {
+                            // Pas encore liké -> On ajoute
+                            c.likes = (c.likes || 0) + 1;
+                            c.likedBy.push(currentUser.pseudo);
+                            authorName = c.user;
+                            actionType = "liked";
+                        }
+                        return true;
+                    }
+                    if (c.replies && updateLikes(c.replies)) return true;
+                }
+                return false;
+            };
+
+            if (updateLikes(comments)) {
+                if (actionType === "liked") {
+                    showNotification(`${currentUser.pseudo} a aimé le commentaire de ${authorName} ! ❤️`);
+                } else {
+                    showNotification("Mention J'aime retirée.");
+                }
+                localStorage.setItem(`comments_${source}`, JSON.stringify(comments));
+                renderComments(source);
+            }
+        }
+
+        function toggleReplyForm(id) {
+            const form = document.getElementById(`reply-form-${id}`);
+            form.style.display = form.style.display === 'none' ? 'flex' : 'none';
+            if (form.style.display === 'flex') document.getElementById(`reply-input-${id}`).focus();
+        }
+
+        function submitReply(source, parentId) {
+            const input = document.getElementById(`reply-input-${parentId}`);
+            const text = input.value.trim();
+            if (!text) return;
+
+            const user = JSON.parse(localStorage.getItem('streamcine_user')) || { pseudo: 'Anonyme' };
+            const comments = JSON.parse(localStorage.getItem(`comments_${source}`)) || [];
+
+            const newReply = {
+                id: Date.now(),
+                user: user.pseudo,
+                text: text,
+                date: new Date().toISOString(),
+                likes: 0,
+                likedBy: []
+            };
+
+            const addReply = (list) => {
+                for (let c of list) {
+                    if (c.id === parentId) {
+                        if (!c.replies) c.replies = [];
+                        c.replies.push(newReply);
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            addReply(comments);
+            localStorage.setItem(`comments_${source}`, JSON.stringify(comments));
+            renderComments(source);
+        }
+    </script>
+</body>
+</html>
